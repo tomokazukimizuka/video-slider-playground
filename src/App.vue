@@ -4,15 +4,12 @@
       <VideoSlider
         ref="videoSliderRef"
         :slides
-        :isMuted
         :showControls
         :showClones
         :showInspect
         @click-slide="clickSlide"
         @active-index-change="onActiveIndexChange"
-        @video-event="onVideoEvent"
         @autoplay-change="onAutoplayChange"
-        @video-mute-change="onVideoMuteChange"
       />
     </div>
     <div class="control-panel">
@@ -52,33 +49,26 @@
     </div>
   </div>
 </template>
+
 <script setup lang="ts">
 import type VideoSlider from '@/components/VideoSlider.vue';
 
-const image1 = './1.png';
-const image2 = './2.png';
-const image3 = './3.png';
-const video1 = './video1.mp4';
-const thumbnail = './thumbnail.png';
-
-const slides = [
-  //
-  { imagePath: image1 },
-  { imagePath: image2 },
-  { imagePath: video1, poster: thumbnail },
-  { imagePath: video1, poster: thumbnail }
-];
+const slides = [{ backgroundColor: '#ff6b6b' }, { backgroundColor: '#4dabf7' }, { backgroundColor: '#51cf66' }, { backgroundColor: '#ffd43b' }];
 
 const activeIndex = ref(0);
 const isVideoPlaying = ref(false);
 const isAutoplaying = ref(true);
 const isMuted = ref(true);
-const toggleMute = () => (isMuted.value = !isMuted.value);
+
+const toggleMute = () => {
+  isMuted.value = !isMuted.value;
+  addLog(`${isMuted.value ? '🔇音声をOFFにしました' : '🔊音声をONにしました'}`);
+};
 
 const showControls = ref(false);
 const toggleControls = () => {
   showControls.value = !showControls.value;
-  addLog(`🕹️${showControls.value ? '動画スライドにコントロールを表示しました' : '動画スライドのコントロールを非表示にしました'}`);
+  addLog(`🕹️${showControls.value ? 'コントロールを表示しました' : 'コントロールを非表示にしました'}`);
 };
 
 const showClones = ref(false);
@@ -93,22 +83,11 @@ const toggleInspect = () => {
   addLog(`🔬${showInspect.value ? 'スライドの状態が可視化されました' : 'スライドの状態可視化を解除しました'}`);
 };
 
-const clickSlide = async (index: number, cloneIndex?: number) => {
+const clickSlide = (index: number, cloneIndex?: number) => {
   if (cloneIndex === -1) {
     addLog(`🖱️✅スライドがクリックされました index: ${index}`);
   } else {
     addLog(`🖱️🧬クローンスライドがクリックされました cloneIndex: ${cloneIndex}`);
-  }
-  // 動画スライドがクリックされた場合 動画スライドがアクティブな場合 且つ クローンスライドではない場合
-  if (video1Indexes.includes(index) && video1Indexes.includes(activeIndex.value) && cloneIndex === -1) {
-    if (isVideoPlaying.value) {
-      // 再生中なら一時停止
-      videoSliderEl.value?.videoPause(index);
-    } else {
-      // 一時停止中なら再生
-      const errorMessage: string | undefined = await videoSliderEl.value?.videoPlay(index);
-      if (typeof errorMessage === 'string') addLog(`🚨自動再生がブロックされました ${errorMessage}`);
-    }
   }
 };
 
@@ -123,41 +102,6 @@ const onAutoplayChange = (playing: boolean) => {
   }
 };
 
-const onVideoEvent = (payload: { type: string; index: number; event: Event }) => {
-  switch (payload.type) {
-    case 'playing':
-      addLog(`🎥▶️動画が再生されました`);
-      isVideoPlaying.value = true;
-      break;
-    case 'pause':
-      addLog(`🎥⏸️動画が一時停止されました`);
-      isVideoPlaying.value = false;
-      break;
-    case 'ended':
-      addLog(`🎥🛑動画の再生が終了しました`);
-      videoSliderEl.value?.playAutoplay();
-      isVideoPlaying.value = false;
-      break;
-    case 'abort':
-      addLog(`❌動画の再生が中止されました`);
-      isVideoPlaying.value = false;
-      break;
-    default:
-      // addLog(`🎬videoイベントが発生しました type: ${payload.type}`);
-      break;
-  }
-};
-
-let isFirstMuteChange = true;
-const onVideoMuteChange = (muted: boolean) => {
-  isMuted.value = muted;
-  if (isFirstMuteChange) {
-    isFirstMuteChange = false;
-    return;
-  }
-  addLog(`${muted ? '🔇動画の音声をOFFにしました' : '🔊動画の音声をONにしました'}`);
-};
-
 const toggleAutoplay = () => {
   isAutoplaying.value = !isAutoplaying.value;
   if (isAutoplaying.value) {
@@ -170,25 +114,6 @@ const toggleAutoplay = () => {
 };
 
 const videoSliderEl = useTemplateRef<InstanceType<typeof VideoSlider>>('videoSliderRef');
-
-const video1Indexes = slides
-  .map((s, i) => ({ s, i }))
-  .filter(({ s }) => s.imagePath === video1)
-  .map(({ i }) => i);
-
-watch(activeIndex, async (newValue, oldValue) => {
-  if (!videoSliderEl.value) return;
-  if (video1Indexes.includes(newValue)) {
-    await nextTick();
-    videoSliderEl.value.pauseAutoplay();
-    const errorMessage: string | undefined = await videoSliderEl.value?.videoPlay(newValue);
-    if (typeof errorMessage === 'string') addLog(`🚨自動再生がブロックされました ${errorMessage}`);
-  } else if (video1Indexes.includes(oldValue)) {
-    // oldValue が動画スライドのいずれかに該当する場合は、その oldValue を渡してリセット
-    videoSliderEl.value.videoReset(oldValue);
-    videoSliderEl.value.playAutoplay();
-  }
-});
 
 const logs = ref<string[]>([]);
 const addLog = (message: string) => {
