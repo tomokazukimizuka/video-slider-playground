@@ -8,7 +8,6 @@
     @splide:click="click"
     @splide:drag="drag"
     @splide:move="onMove"
-    @splide:moved="onMoved"
   >
     <div class="track-wrapper">
       <div class="splide__arrows arrows">
@@ -31,18 +30,9 @@
           v-for="n in length"
           :key="n"
           :class="{ 'show-clones': showClones, 'show-inspect': showInspect }"
-          v-slot="{ isActive }"
         >
           <div class="slide-content-wrapper">
             <slot :name="`${slideSlotName}${n - 1}`"></slot>
-            <div
-              class="slide-overlay"
-              :class="{
-                'is-active': isActive,
-                'is-next-active': nextActiveIndex === n - 1,
-                'is-prev-active': prevActiveIndex === n - 1
-              }"
-            ></div>
           </div>
         </SplideSlide>
       </SplideTrack>
@@ -76,9 +66,6 @@ watch([() => showClones, () => showInspect], reloadSlides);
 //splideのインスタンス
 const sliderEl = useTemplateRef<{ splide: SplideType } | undefined>('sliderRef');
 
-const nextActiveIndex = ref<number | null>(null);
-const prevActiveIndex = ref<number | null>(null);
-
 const slideSlotName: string = 'slide-';
 const length: ComputedRef<number> = computed(() => Object.keys(useSlots()).filter((key) => key.startsWith(slideSlotName)).length);
 
@@ -101,21 +88,9 @@ const click = (_: SplideType, slide: SlideComponent) => {
   // pause();
 };
 
-// スライドが切り替わる直前のイベントリスナー
-// 📌 activeとinactiveはなぜか一度に5回発生して且つタイミングがアニメーション終了後で遅いのでmoveでactiveIndexの変化を通知している
-const onMove = (splide: SplideType, newIndex: number, prevIndex: number, destIndex: number) => {
-  // 直前に次のスライドのオーバーレイを消すためのインデックスをセット
-  nextActiveIndex.value = newIndex;
-  prevActiveIndex.value = prevIndex;
+const onMove = (_splide: SplideType, newIndex: number, prevIndex: number, _destIndex: number) => {
   emits('splide:move', newIndex, prevIndex);
   console.log('🛑🛑', newIndex, prevIndex);
-};
-
-// スライドが切り替わった直後のイベントリスナー
-const onMoved = (splide: SplideType, newIndex: number, prevIndex: number, destIndex: number) => {
-  // スライド切り替え後にリセット
-  nextActiveIndex.value = null;
-  prevActiveIndex.value = null;
 };
 
 const clickNavigation = () => pause();
@@ -195,44 +170,8 @@ defineExpose({
   width: 100%;
   height: 100%;
 }
-.slide-overlay {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  transition: opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-  z-index: 2;
-  background: linear-gradient(
-    to bottom,
-    //
-    rgba(37, 16, 0, 0.8) 0%,
-    rgba(37, 16, 0, 0.75) 30%,
-    rgba(37, 16, 0, 0.7) 70%,
-    rgba(37, 16, 0, 0.65) 100%
-  );
-  opacity: 1;
-}
 .splide__slide {
   cursor: pointer;
-  // アクティブなスライドのオーバーレイを消す クローンにもis-activeは付くので、クローンクラスを持っている場合は除外する
-  &:not(.splide__slide--clone) {
-    &.is-active {
-      .slide-overlay {
-        opacity: 0;
-      }
-    }
-    .slide-overlay {
-      &.is-active,
-      &.is-next-active {
-        opacity: 0;
-      }
-      &.is-prev-active {
-        opacity: 1;
-      }
-    }
-  }
 }
 
 .show-clones.splide__slide--clone {
