@@ -1,29 +1,17 @@
 <template>
   <div class="wrapper">
     <div class="slider-panel">
-      <VideoSlider
-        ref="videoSliderRef"
+      <PlaygroundSlider
+        ref="sliderRef"
         :slides
-        :showControls
         :showClones
         :showInspect
         @click-slide="clickSlide"
-        @active-index-change="onActiveIndexChange"
         @autoplay-change="onAutoplayChange"
       />
     </div>
     <div class="control-panel">
       <div class="status-panel">
-        <VideoStatus :isVideoPlaying />
-        <VolumeControl
-          :isMuted
-          :isVideoPlaying
-          @toggle-mute="toggleMute"
-        />
-        <ControlsControl
-          :showControls
-          @toggle-controls="toggleControls"
-        />
         <SliderControl
           :isAutoplaying
           @toggle-autoplay="toggleAutoplay"
@@ -51,25 +39,11 @@
 </template>
 
 <script setup lang="ts">
-import type VideoSlider from '@/components/VideoSlider.vue';
+import type PlaygroundSlider from '@/components/PlaygroundSlider.vue';
 
 const slides = [{ backgroundColor: '#ff6b6b' }, { backgroundColor: '#4dabf7' }, { backgroundColor: '#51cf66' }, { backgroundColor: '#ffd43b' }];
 
-const activeIndex = ref(0);
-const isVideoPlaying = ref(false);
 const isAutoplaying = ref(true);
-const isMuted = ref(true);
-
-const toggleMute = () => {
-  isMuted.value = !isMuted.value;
-  addLog(`${isMuted.value ? '🔇音声をOFFにしました' : '🔊音声をONにしました'}`);
-};
-
-const showControls = ref(false);
-const toggleControls = () => {
-  showControls.value = !showControls.value;
-  addLog(`🕹️${showControls.value ? 'コントロールを表示しました' : 'コントロールを非表示にしました'}`);
-};
 
 const showClones = ref(false);
 const toggleClones = () => {
@@ -91,8 +65,6 @@ const clickSlide = (index: number, cloneIndex?: number) => {
   }
 };
 
-const onActiveIndexChange = (index: number) => (activeIndex.value = index);
-
 const onAutoplayChange = (playing: boolean) => {
   if (isAutoplaying.value !== playing) {
     isAutoplaying.value = playing;
@@ -105,15 +77,15 @@ const onAutoplayChange = (playing: boolean) => {
 const toggleAutoplay = () => {
   isAutoplaying.value = !isAutoplaying.value;
   if (isAutoplaying.value) {
-    videoSliderEl.value?.playAutoplay();
+    sliderEl.value?.playAutoplay();
     addLog('🖼️▶️オートスライドが再開されました');
   } else {
-    videoSliderEl.value?.pauseAutoplay();
+    sliderEl.value?.pauseAutoplay();
     addLog('🖼️⏸️オートスライドが停止されました');
   }
 };
 
-const videoSliderEl = useTemplateRef<InstanceType<typeof VideoSlider>>('videoSliderRef');
+const sliderEl = useTemplateRef<InstanceType<typeof PlaygroundSlider>>('sliderRef');
 
 const logs = ref<string[]>([]);
 const addLog = (message: string) => {

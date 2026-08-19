@@ -5,9 +5,7 @@
       :options
       :showClones
       :showInspect
-      :showControls
-      @click-slide="clickslidesSlide"
-      @active-index-change="activeIndexChange"
+      @click-slide="clickSlide"
     >
       <template
         v-for="(slide, index) in slides"
@@ -30,25 +28,22 @@
 </template>
 
 <script lang="ts" setup>
-import type SplideSlider from '@/components/SplideSlider.vue';
 import styles from '@/assets/breakpoints.module.scss';
+import type SplideSlider from '@/components/SplideSlider.vue';
 import type { Options } from '@splidejs/splide';
 
 defineProps<{
   slides: { backgroundColor: string }[];
-  showControls: boolean;
   showClones: boolean;
   showInspect: boolean;
 }>();
 
 const emits = defineEmits<{
   'click-slide': [index: number, cloneIndex?: number];
-  'active-index-change': [index: number];
   'autoplay-change': [playing: boolean];
 }>();
 
-const clickslidesSlide = (index: number, cloneIndex?: number) => emits('click-slide', index, cloneIndex);
-const activeIndexChange = (index: number) => emits('active-index-change', index);
+const clickSlide = (index: number, cloneIndex?: number) => emits('click-slide', index, cloneIndex);
 const sliderEl = useTemplateRef<InstanceType<typeof SplideSlider>>('sliderRef');
 
 const options: Options = {

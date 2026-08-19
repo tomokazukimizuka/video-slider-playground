@@ -8,7 +8,6 @@
     @splide:drag="drag"
     @splide:move="onMove"
     @splide:moved="onMoved"
-    
   >
     <div class="track-wrapper">
       <div class="splide__arrows arrows">
@@ -57,18 +56,17 @@ import type { Splide as SplideType, Options, SlideComponent } from '@splidejs/sp
 import { Splide, SplideTrack, SplideSlide } from '@splidejs/vue-splide';
 import '@splidejs/vue-splide/css/core';
 
-const { options = { interval: 1000 }, showClones = false, showInspect = false, showControls = false } = defineProps<{ options?: Options; showClones?: boolean; showInspect?: boolean; showControls?: boolean }>();
+const { options = { interval: 1000 }, showClones = false, showInspect = false } = defineProps<{ options?: Options; showClones?: boolean; showInspect?: boolean }>();
 const _options: Ref<Options> = ref({ ...options, classes: { page: 'bullet' } });
 
 const emits = defineEmits<{
   'click-slide': [index: number, cloneIndex?: number];
-  'active-index-change': [index: number];
 }>();
 
 // オートプレイ中にこの2つのフラグを変えるとスライドがフリーズするのでインスタンスを作り直す
 const splideKey = ref(0);
 const reloadSlides = () => splideKey.value++;
-watch([() => showClones, () => showInspect, () => showControls], reloadSlides);
+watch([() => showClones, () => showInspect], reloadSlides);
 
 //splideのインスタンス
 const sliderEl = useTemplateRef<{ splide: SplideType } | undefined>('sliderRef');
@@ -104,9 +102,7 @@ const onMove = (splide: SplideType, newIndex: number, prevIndex: number, destInd
   // 直前に次のスライドのオーバーレイを消すためのインデックスをセット
   nextActiveIndex.value = newIndex;
   prevActiveIndex.value = prevIndex;
-  emits('active-index-change', newIndex);
   console.log('🛑🛑', newIndex, prevIndex);
-
 };
 
 // スライドが切り替わった直後のイベントリスナー
