@@ -4,6 +4,7 @@
     :key="splideKey"
     :hasTrack="false"
     :options="_options"
+    @splide:mounted="onSplideMounted"
     @splide:click="click"
     @splide:drag="drag"
     @splide:move="onMove"
@@ -61,7 +62,11 @@ const _options: Ref<Options> = ref({ ...options, classes: { page: 'bullet' } });
 
 const emits = defineEmits<{
   'click-slide': [index: number, cloneIndex?: number];
+  'splide:mounted': [splide: SplideType];
+  'splide:move': [newIndex: number, prevIndex: number];
 }>();
+
+const onSplideMounted = (splide: SplideType) => emits('splide:mounted', splide);
 
 // オートプレイ中にこの2つのフラグを変えるとスライドがフリーズするのでインスタンスを作り直す
 const splideKey = ref(0);
@@ -102,6 +107,7 @@ const onMove = (splide: SplideType, newIndex: number, prevIndex: number, destInd
   // 直前に次のスライドのオーバーレイを消すためのインデックスをセット
   nextActiveIndex.value = newIndex;
   prevActiveIndex.value = prevIndex;
+  emits('splide:move', newIndex, prevIndex);
   console.log('🛑🛑', newIndex, prevIndex);
 };
 
