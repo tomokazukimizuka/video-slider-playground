@@ -6,7 +6,6 @@
       :showClones
       :showInspect
       @splide:mounted="setupCoverflowSlider"
-      @splide:move="onMove"
       @click-slide="clickSlide"
     >
       <template
@@ -15,10 +14,7 @@
         #[`slide-${index}`]
       >
         <div class="slide-position">
-          <div
-            class="card"
-            :class="{ active: index === _activeIndex }"
-          >
+          <div class="card">
             <div class="slide-panel">
               <div class="wrapper">
                 <div
@@ -78,11 +74,6 @@ const options: Options = {
   }
 };
 
-const _activeIndex = ref<number>(options.start ?? 0);
-const onMove = (newIndex: number, _prevIndex: number) => {
-  _activeIndex.value = newIndex;
-};
-
 defineExpose({
   playAutoplay: () => {
     sliderEl.value?.playAutoplay?.();
@@ -100,7 +91,6 @@ const setupCoverflowSlider = (splide: SplideType) => {
   const root = splide.root;
   const ORIGINAL_COUNT = slides.length;
   const INACTIVE_SCALE = 0.7;
-  const CENTER_CLASS = 'is-center-target';
   const SYNC_CLASS = 'is-visual-sync';
 
   syncImmediately(splide.index, splide.index);
@@ -134,23 +124,18 @@ const setupCoverflowSlider = (splide: SplideType) => {
 
   /**
    * targetLogicalIndex:
-   *   アクティブにする「正規インデックス」。
+   *   物理インデックスが見つからない場合に使う「正規インデックス」。
    *
    * anchorRawIndex:
    *   現在画面中央にあるコピーのSlide.index。
    *
-   * loopでは同じ論理スライドがoriginal/cloneとして複数存在するので、
-   * 同じlogical indexを持つ全コピーをactive表示にする。
+   * loopでは同じ論理スライドがoriginal/cloneとして複数存在するため、
+   * anchorRawIndexと一致する物理スライドだけをactive表示にする。
    */
   function applyVisualState(targetLogicalIndex: number, anchorRawIndex: number) {
     const Slides = getSlidesSorted();
     if (!Slides.length) return;
     const targetLogical = mod(targetLogicalIndex, ORIGINAL_COUNT);
-
-    Slides.forEach((Slide) => {
-      const logical = mod(Slide.index, ORIGINAL_COUNT);
-      Slide.slide.classList.toggle(CENTER_CLASS, logical === targetLogical);
-    });
 
     let anchorPosition = Slides.findIndex((Slide) => Slide.index === anchorRawIndex);
 
@@ -160,14 +145,18 @@ const setupCoverflowSlider = (splide: SplideType) => {
 
     if (anchorPosition < 0) return;
 
+    Slides.forEach((Slide, index) => {
+      Slide.slide.querySelector('.card')?.classList.toggle('active', index === anchorPosition);
+    });
+
     const slideWidth = Slides[anchorPosition].slide.getBoundingClientRect().width;
 
     /**
      * 各スライドの見た目の倍率。
-     * activeの全コピー = 1.0
-     * その他           = 0.7
+     * 中央の物理スライド = 1.0
+     * その他             = 0.7
      */
-    const scales = Slides.map((Slide) => (mod(Slide.index, ORIGINAL_COUNT) === targetLogical ? 1 : INACTIVE_SCALE));
+    const scales = Slides.map((_, index) => (index === anchorPosition ? 1 : INACTIVE_SCALE));
 
     const shifts = new Array(Slides.length).fill(0);
 
@@ -258,10 +247,6 @@ const setupCoverflowSlider = (splide: SplideType) => {
       scale: 1;
     }
   }
-}
-
-.splide__slide.is-center-target .card {
-  scale: 1;
 }
 
 .splide.is-visual-sync .splide__slide,
