@@ -71,138 +71,117 @@ const onMounted = (splide: SplideType) => {
   setupCoverflowSlider(splide);
 };
 
-// #region 追加分
+// #region Coverflow
 
-const setupCoverflowSlider = (splide: SplideType) => {
-  // 1. Coverflow 表示の基準となる要素・スライド数・見た目の設定値を用意する。
-  const root = splide.root;
-  const ORIGINAL_COUNT = slides.length;
-  const INACTIVE_SCALE = 0.7;
-  const SYNC_CLASS = 'is-visual-sync';
+const INACTIVE_SCALE = 0.7;
+const VISUAL_SYNC_CLASS = 'is-visual-sync';
 
-  // 2. 初期表示ではアニメーションさせず、現在のスライド位置に見た目を同期する。
-  syncImmediately(splide.index, splide.index);
-
-  // 3. スライドの移動開始時に、移動元から移動先へ Coverflow の見た目を切り替える。
-  splide.on('move', (newIndex, prevIndex) => {
-    // 3-1. ループ内で現在中央にある移動元スライドの物理インデックスを取得する。
-    const Move = splide.Components.Move;
-    const physicalPrevIndex = Move.toIndex(Move.getPosition());
-
-    // 3-2. transition を一時的に止め、移動元の実体またはクローンへ見た目を即時同期する。
-    root.classList.add(SYNC_CLASS);
-    applyVisualState(prevIndex, physicalPrevIndex);
-
-    // 3-3. transition が無効な状態をリフローで確定してから、再び有効にする。
-    void root.offsetWidth;
-    root.classList.remove(SYNC_CLASS);
-
-    // 3-4. 移動先を中央表示に更新し、拡大・縮小と位置補正をアニメーションさせる。
-    applyVisualState(newIndex, newIndex);
-  });
-
-  // 4. リサイズ後は再計算された幅を使い、現在位置の見た目をアニメーションなしで再同期する。
-  splide.on('resized', () => {
-    syncImmediately(splide.index, splide.index);
-  });
-
-  /**
-   * transitionなしで現在の物理位置へvisual stateを同期する。
-   */
-  function syncImmediately(logicalIndex: number, rawIndex: number = logicalIndex) {
-    // 1. 同期中を示すクラスを付け、CSS transition を一時的に無効化する。
-    root.classList.add(SYNC_CLASS);
-
-    // 2. 指定された論理・物理インデックスを基準に、中央表示と位置補正を反映する。
-    applyVisualState(logicalIndex, rawIndex);
-
-    // 3. 強制リフローを発生させ、transition が無効な状態で変更を確定する。
-    void root.offsetWidth;
-
-    // 4. 同期用クラスを外し、以降の変更で transition が働く状態に戻す。
-    root.classList.remove(SYNC_CLASS);
-  }
-
-  /**
-   * targetLogicalIndex:
-   *   物理インデックスが見つからない場合に使う「正規インデックス」。
-   *
-   * anchorRawIndex:
-   *   現在画面中央にあるコピーのSlide.index。
-   *
-   * loopでは同じ論理スライドがoriginal/cloneとして複数存在するため、
-   * anchorRawIndexと一致する物理スライドだけをactive表示にする。
-   */
-  function applyVisualState(targetLogicalIndex: number, anchorRawIndex: number) {
-    // 1. original と clone を含む全スライドを物理インデックス順に取得する。
-    const Slides = getSlidesSorted();
-    if (!Slides.length) return;
-
-    // 2. 対象の論理インデックスを original のスライド数の範囲に正規化する。
-    const targetLogical = mod(targetLogicalIndex, ORIGINAL_COUNT);
-
-    // 3. 現在中央にある実体またはクローンを、物理インデックスから探す。
-    let anchorPosition = Slides.findIndex((Slide) => Slide.index === anchorRawIndex);
-
-    // 4. 物理インデックスで見つからない場合は、正規化した論理インデックスで探し直す。
-    if (anchorPosition < 0) {
-      anchorPosition = Slides.findIndex((Slide) => Slide.index === targetLogical);
-    }
-
-    // 5. 中央にするスライドを特定できなければ、見た目を変更せず終了する。
-    if (anchorPosition < 0) return;
-
-    // 6. 中央の物理スライドだけを active にし、カードの拡大表示を切り替える。
-    Slides.forEach((Slide, index) => {
-      Slide.slide.querySelector('.card')?.classList.toggle('active', index === anchorPosition);
-    });
-
-    // 7. 中央スライドの幅を取得し、中央は等倍、それ以外は縮小する倍率を用意する。
-    const slideWidth = Slides[anchorPosition].slide.getBoundingClientRect().width;
-    const scales = Slides.map((_, index) => (index === anchorPosition ? 1 : INACTIVE_SCALE));
-
-    // 8. 中央スライドを基準位置 0 として、各スライドの横方向の補正量を初期化する。
-    const shifts = new Array(Slides.length).fill(0);
-    shifts[anchorPosition] = 0;
-
-    // 9. 縮小で生じる隙間を詰めるため、中央から右方向へ補正量を積み上げる。
-    for (let i = anchorPosition + 1; i < Slides.length; i++) {
-      const correction = slideWidth * ((scales[i - 1] + scales[i]) / 2 - 1);
-      shifts[i] = shifts[i - 1] + correction;
-    }
-
-    // 10. 同じ計算を中央から左方向にも行い、補正量を積み上げる。
-    for (let i = anchorPosition - 1; i >= 0; i--) {
-      const correction = slideWidth * ((scales[i] + scales[i + 1]) / 2 - 1);
-      shifts[i] = shifts[i + 1] - correction;
-    }
-
-    // 11. 計算した補正量を CSS カスタムプロパティへ設定し、各スライドを横移動させる。
-    Slides.forEach((Slide, i) => {
-      Slide.slide.style.setProperty('--shift', `${shifts[i]}px`);
-    });
-  }
-
-  function mod(index: number, length: number) {
-    // 1. 負のインデックスも含め、値を 0 以上 length 未満の範囲へ正規化する。
-    return ((index % length) + length) % length;
-  }
-
-  function getSlidesSorted() {
-    // 1. Splide が管理する original と clone の全スライドを配列へ集める。
-    const slides: SlideComponent[] = [];
-
-    splide.Components.Slides.forEach((Slide) => {
-      slides.push(Slide);
-    });
-
-    // 2. 画面上の並びを計算できるよう、物理インデックスの昇順に並べ替える。
-    slides.sort((a, b) => a.index - b.index);
-
-    // 3. 並べ替えたスライド一覧を呼び出し元へ返す。
-    return slides;
-  }
+type CoverflowContext = {
+  splide: SplideType;
+  root: HTMLElement;
+  originalSlideCount: number;
 };
+
+function setupCoverflowSlider(splide: SplideType) {
+  // 1. Coverflow処理で共有する依存値をまとめる。
+  const context: CoverflowContext = {
+    splide,
+    root: splide.root,
+    originalSlideCount: slides.length
+  };
+
+  // 2. 初期表示を現在のスライド位置へ即時同期する。
+  syncCoverflowImmediately(context, splide.index);
+
+  // 3. 移動開始時に、移動元から移動先へ見た目を切り替える。
+  splide.on('move', (newIndex, previousIndex) => {
+    handleCoverflowMove(context, newIndex, previousIndex);
+  });
+
+  // 4. リサイズ後の幅を使い、現在位置の見た目を再同期する。
+  splide.on('resized', () => {
+    syncCoverflowImmediately(context, splide.index);
+  });
+}
+
+/** ループ内の物理的な移動元を基準にしてから、移動先の見た目へ遷移させる。 */
+function handleCoverflowMove(context: CoverflowContext, newIndex: number, previousIndex: number) {
+  const moveComponent = context.splide.Components.Move;
+  const physicalPreviousIndex = moveComponent.toIndex(moveComponent.getPosition());
+
+  syncCoverflowImmediately(context, previousIndex, physicalPreviousIndex);
+  applyCoverflowVisualState(context, newIndex, newIndex);
+}
+
+/** transitionを一時停止し、指定された物理位置へ見た目を即時同期する。 */
+function syncCoverflowImmediately(context: CoverflowContext, logicalIndex: number, rawIndex: number = logicalIndex) {
+  context.root.classList.add(VISUAL_SYNC_CLASS);
+  applyCoverflowVisualState(context, logicalIndex, rawIndex);
+
+  // transitionが無効な状態で変更を確定してから、アニメーションを再び有効にする。
+  void context.root.offsetWidth;
+  context.root.classList.remove(VISUAL_SYNC_CLASS);
+}
+
+/** 中央の物理スライドを特定し、拡大状態と横方向の位置補正を反映する。 */
+function applyCoverflowVisualState(context: CoverflowContext, targetLogicalIndex: number, anchorRawIndex: number) {
+  const slideComponents = getSlidesSorted(context.splide);
+  if (!slideComponents.length) return;
+
+  const targetLogical = normalizeIndex(targetLogicalIndex, context.originalSlideCount);
+  let anchorPosition = slideComponents.findIndex((slideComponent) => slideComponent.index === anchorRawIndex);
+
+  // 物理インデックスが見つからない場合は、originalの論理インデックスへフォールバックする。
+  if (anchorPosition < 0) {
+    anchorPosition = slideComponents.findIndex((slideComponent) => slideComponent.index === targetLogical);
+  }
+
+  if (anchorPosition < 0) return;
+
+  slideComponents.forEach((slideComponent, index) => {
+    slideComponent.slide.querySelector('.card')?.classList.toggle('active', index === anchorPosition);
+  });
+
+  const slideWidth = slideComponents[anchorPosition].slide.getBoundingClientRect().width;
+  const scales = slideComponents.map((_, index) => (index === anchorPosition ? 1 : INACTIVE_SCALE));
+  const shifts = calculateSlideShifts(scales, anchorPosition, slideWidth);
+
+  slideComponents.forEach((slideComponent, index) => {
+    slideComponent.slide.style.setProperty('--shift', `${shifts[index]}px`);
+  });
+}
+
+/** スライドの縮小で生じる隙間を詰めるため、中央から左右へ補正量を積み上げる。 */
+function calculateSlideShifts(scales: number[], anchorPosition: number, slideWidth: number) {
+  const shifts = new Array<number>(scales.length).fill(0);
+  shifts[anchorPosition] = 0;
+
+  for (let index = anchorPosition + 1; index < scales.length; index++) {
+    const correction = slideWidth * ((scales[index - 1] + scales[index]) / 2 - 1);
+    shifts[index] = shifts[index - 1] + correction;
+  }
+
+  for (let index = anchorPosition - 1; index >= 0; index--) {
+    const correction = slideWidth * ((scales[index] + scales[index + 1]) / 2 - 1);
+    shifts[index] = shifts[index + 1] - correction;
+  }
+
+  return shifts;
+}
+
+function getSlidesSorted(splide: SplideType) {
+  const slideComponents: SlideComponent[] = [];
+
+  splide.Components.Slides.forEach((slideComponent) => {
+    slideComponents.push(slideComponent);
+  });
+
+  return slideComponents.sort((a, b) => a.index - b.index);
+}
+
+function normalizeIndex(index: number, length: number) {
+  return ((index % length) + length) % length;
+}
 
 // #endregion
 </script>
