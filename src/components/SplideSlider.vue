@@ -8,6 +8,7 @@
     @splide:drag="drag"
     @splide:move="onMove"
     @splide:moved="onMoved"
+    
   >
     <div class="track-wrapper">
       <div class="splide__arrows arrows">
@@ -82,6 +83,7 @@ const isPaused: Ref<boolean> = ref(false);
 
 const pause = () => {
   if (isPaused.value) return;
+  console.log('▶️▶️▶️▶️');
   sliderEl!.value!.splide.Components.Autoplay.pause();
   isPaused.value = true;
 };
@@ -103,6 +105,8 @@ const onMove = (splide: SplideType, newIndex: number, prevIndex: number, destInd
   nextActiveIndex.value = newIndex;
   prevActiveIndex.value = prevIndex;
   emits('active-index-change', newIndex);
+  console.log('🛑🛑', newIndex, prevIndex);
+
 };
 
 // スライドが切り替わった直後のイベントリスナー

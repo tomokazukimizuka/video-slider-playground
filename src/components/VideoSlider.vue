@@ -26,11 +26,12 @@
             <template v-else-if="_isVideo(slide.imagePath)">
               <!-- 📌 poster属性でサムネイル画像を設定する -->
               <video
-                ref="videoRef"
+                :ref="(el) => videoRef(el as HTMLVideoElement, index)"
                 :src="slide.imagePath"
                 playsinline
                 :muted="isMuted"
-                :controls="showControls"
+                :controls="true"
+                controlsList="nodownload"
                 preload="metadata"
                 style="max-width: 100%; max-height: 100%; height: 100%"
                 :poster="slide.poster"
@@ -87,7 +88,13 @@ const emits = defineEmits<{
 const clickslidesSlide = (index: number, cloneIndex?: number) => emits('click-slide', index, cloneIndex);
 const activeIndexChange = (index: number) => emits('active-index-change', index);
 const sliderEl = useTemplateRef<InstanceType<typeof SplideSlider>>('sliderRef');
-const videoEl = useTemplateRef<HTMLVideoElement>('videoRef');
+const videoEl = ref<HTMLVideoElement[]>([]);
+
+const videoRef = (el: HTMLVideoElement | null, index: number) => {
+  if (el) {
+    videoEl.value[index] = el;
+  }
+};
 
 const options: Options = {
   type: 'loop',
@@ -122,25 +129,25 @@ defineExpose({
     sliderEl.value?.pauseAutoplay?.();
     emits('autoplay-change', false);
   },
-  videoPlay: async () => {
-    if (!videoEl.value) return;
+  videoPlay: async (index: number = 0) => {
+    if (!videoEl.value[index]) return;
     try {
       // 📌 video要素内に動画を操作するメソッドが提供されているのでそれを使う
-      await videoEl.value.play();
+      await videoEl.value[index].play();
     } catch (error) {
       if (error instanceof Error) return error.message;
     }
   },
-  videoPause: () => {
-    if (!videoEl.value) return;
-    videoEl.value.pause();
+  videoPause: (index: number = 0) => {
+    if (!videoEl.value[index]) return;
+    videoEl.value[index].pause();
   },
-  videoReset: () => {
-    if (!videoEl.value) return;
-    videoEl.value.pause();
+  videoReset: (index: number = 0) => {
+    if (!videoEl.value[index]) return;
+    videoEl.value[index].pause();
     // 📌 動画再生後にサムネイル画像を表示するにはこれが必要
-    videoEl.value.currentTime = 0;
-    videoEl.value.load();
+    videoEl.value[index].currentTime = 0;
+    videoEl.value[index].load();
   }
 });
 </script>

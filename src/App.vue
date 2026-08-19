@@ -61,7 +61,13 @@ const image3 = './3.png';
 const video1 = './video1.mp4';
 const thumbnail = './thumbnail.png';
 
-const slides = [{ imagePath: image1 }, { imagePath: image2 }, { imagePath: image3 }, { imagePath: video1, poster: thumbnail }];
+const slides = [
+  //
+  { imagePath: image1 },
+  { imagePath: image2 },
+  { imagePath: video1, poster: thumbnail },
+  { imagePath: video1, poster: thumbnail }
+];
 
 const activeIndex = ref(0);
 const isVideoPlaying = ref(false);
@@ -94,13 +100,13 @@ const clickSlide = async (index: number, cloneIndex?: number) => {
     addLog(`🖱️🧬クローンスライドがクリックされました cloneIndex: ${cloneIndex}`);
   }
   // 動画スライドがクリックされた場合 動画スライドがアクティブな場合 且つ クローンスライドではない場合
-  if (index === video1Index && activeIndex.value === video1Index && cloneIndex === -1) {
+  if (video1Indexes.includes(index) && video1Indexes.includes(activeIndex.value) && cloneIndex === -1) {
     if (isVideoPlaying.value) {
       // 再生中なら一時停止
-      videoSliderEl.value?.videoPause();
+      videoSliderEl.value?.videoPause(index);
     } else {
       // 一時停止中なら再生
-      const errorMessage: string | undefined = await videoSliderEl.value?.videoPlay();
+      const errorMessage: string | undefined = await videoSliderEl.value?.videoPlay(index);
       if (typeof errorMessage === 'string') addLog(`🚨自動再生がブロックされました ${errorMessage}`);
     }
   }
@@ -133,7 +139,7 @@ const onVideoEvent = (payload: { type: string; index: number; event: Event }) =>
       isVideoPlaying.value = false;
       break;
     case 'abort':
-      // addLog(`❌動画の再生が中止されました`);
+      addLog(`❌動画の再生が中止されました`);
       isVideoPlaying.value = false;
       break;
     default:
@@ -165,16 +171,21 @@ const toggleAutoplay = () => {
 
 const videoSliderEl = useTemplateRef<InstanceType<typeof VideoSlider>>('videoSliderRef');
 
-const video1Index = slides.findIndex((s) => s.imagePath === video1);
+const video1Indexes = slides
+  .map((s, i) => ({ s, i }))
+  .filter(({ s }) => s.imagePath === video1)
+  .map(({ i }) => i);
+
 watch(activeIndex, async (newValue, oldValue) => {
   if (!videoSliderEl.value) return;
-  if (newValue === video1Index) {
+  if (video1Indexes.includes(newValue)) {
     await nextTick();
     videoSliderEl.value.pauseAutoplay();
-    const errorMessage: string | undefined = await videoSliderEl.value?.videoPlay();
+    const errorMessage: string | undefined = await videoSliderEl.value?.videoPlay(newValue);
     if (typeof errorMessage === 'string') addLog(`🚨自動再生がブロックされました ${errorMessage}`);
-  } else if (oldValue === video1Index) {
-    videoSliderEl.value.videoReset();
+  } else if (video1Indexes.includes(oldValue)) {
+    // oldValue が動画スライドのいずれかに該当する場合は、その oldValue を渡してリセット
+    videoSliderEl.value.videoReset(oldValue);
     videoSliderEl.value.playAutoplay();
   }
 });
